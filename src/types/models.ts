@@ -98,7 +98,7 @@ export interface Settings {
   restore_behavior: RestoreBehavior;
   /** Ask for confirmation before opening this many tabs or more. */
   large_session_threshold: number;
-  /** Maximum snapshots kept per workspace. 0 means keep all. */
+  /** Maximum snapshots kept per workspace. 0 (the default) keeps everything. */
   snapshot_retention: number;
   theme: ThemePreference;
 }
@@ -106,7 +106,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   restore_behavior: 'ask',
   large_session_threshold: 20,
-  snapshot_retention: 20,
+  snapshot_retention: 0,
   theme: 'light',
 };
 

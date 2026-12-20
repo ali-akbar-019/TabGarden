@@ -17,15 +17,28 @@ export class BrowserError extends Error {
   }
 }
 
+export interface OpenTabOptions {
+  active?: boolean;
+  windowId?: number | null;
+}
+
+export interface OpenedWindow {
+  windowId: number | null;
+  tabId: number | null;
+}
+
 /**
- * Everything TabGarden needs from the browser. UI code depends on this
- * interface, never on browser.* directly, so the demo can swap in a fake.
+ * Everything TabGarden needs from the browser. UI and core code depend on
+ * this interface, never on browser.* directly, so the demo and tests can
+ * swap in a fake.
  */
 export interface BrowserAdapter {
   getCurrentWindowTabs(): Promise<LiveTab[]>;
   findOpenTab(url: string): Promise<LiveTab | null>;
-  openTab(url: string, options?: { active?: boolean }): Promise<void>;
-  openWindow(urls: string[]): Promise<void>;
+  /** Returns the new tab id when the browser reports one. */
+  openTab(url: string, options?: OpenTabOptions): Promise<number | null>;
+  /** Opens a new window with a single tab. */
+  openWindow(url: string): Promise<OpenedWindow>;
   focusTab(tabId: number): Promise<void>;
 }
 
@@ -44,17 +57,23 @@ export class WebExtensionAdapter implements BrowserAdapter {
     return tabs.find((tab) => tab.url === url) ?? null;
   }
 
-  async openTab(url: string, options: { active?: boolean } = {}): Promise<void> {
+  async openTab(url: string, options: OpenTabOptions = {}): Promise<number | null> {
     try {
-      await browser.tabs.create({ url, active: options.active ?? true });
+      const tab = await browser.tabs.create({
+        url,
+        active: options.active ?? true,
+        ...(options.windowId != null ? { windowId: options.windowId } : {}),
+      });
+      return tab.id ?? null;
     } catch (cause) {
       throw new BrowserError(`TabGarden could not open ${url}.`, { cause });
     }
   }
 
-  async openWindow(urls: string[]): Promise<void> {
+  async openWindow(url: string): Promise<OpenedWindow> {
     try {
-      await browser.windows.create({ url: urls });
+      const win = await browser.windows.create({ url });
+      return { windowId: win?.id ?? null, tabId: win?.tabs?.[0]?.id ?? null };
     } catch (cause) {
       throw new BrowserError('TabGarden could not open a new window.', { cause });
     }
