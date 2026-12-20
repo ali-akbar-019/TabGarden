@@ -1,0 +1,40 @@
+:root {
+  --tg-bg: #f6f5ef;
+  --tg-surface: #ffffff;
+  --tg-surface-2: #efeee5;
+  --tg-text: #30352d;
+  --tg-text-2: #77796f;
+  --tg-border: #e3e2d8;
+  --tg-accent: #748b65;
+  --tg-accent-hover: #5f7652;
+  --tg-accent-soft: #e8ede2;
+  --tg-success: #55795c;
+  --tg-warning: #b7894b;
+  --tg-error: #b75c54;
+
+  --tg-ws-sage: #748b65;
+  --tg-ws-blue-gray: #6b8196;
+  --tg-ws-terracotta: #c47b60;
+  --tg-ws-olive: #a1a477;
+  --tg-ws-ochre: #b7894b;
+  --tg-ws-plum: #8a6b80;
+
+  --tg-font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --tg-font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --tg-radius-sm: 5px;
+  --tg-radius-md: 8px;
+  --tg-radius-lg: 12px;
+
+  --tg-space-1: 4px;
+  --tg-space-2: 8px;
+  --tg-space-3: 12px;
+  --tg-space-4: 16px;
+  --tg-space-5: 20px;
+  --tg-space-6: 24px;
+  --tg-space-8: 32px;
+
+  --tg-shadow: 0 1px 2px rgba(48, 53, 45, 0.06);
+  --tg-focus: 0 0 0 2px var(--tg-bg), 0 0 0 4px var(--tg-accent);
+  color-scheme: light;
+}
