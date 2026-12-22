@@ -46,7 +46,8 @@ export class WebExtensionAdapter implements BrowserAdapter {
   async getCurrentWindowTabs(): Promise<LiveTab[]> {
     try {
       const tabs = await browser.tabs.query({ currentWindow: true });
-      return tabs.map(toLiveTab);
+      const own = browser.runtime.getURL('/');
+      return tabs.filter((tab) => !tab.url?.startsWith(own)).map(toLiveTab);
     } catch (cause) {
       throw new BrowserError('TabGarden could not read your open tabs. Check that tab access is allowed.', { cause });
     }

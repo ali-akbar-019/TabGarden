@@ -1,16 +1,19 @@
-import { storage } from '@/storage/instance';
-import { StatusShell } from '@/ui/StatusShell';
-import { useDatabase } from '@/ui/useDatabase';
+import { browser } from 'wxt/browser';
+import { WebExtensionAdapter } from '@/browser/browser-adapter';
+import { DashboardApp } from '@/dashboard/DashboardApp';
+import { storage, STORAGE_PREFIX } from '@/storage/instance';
+
+const adapter = new WebExtensionAdapter();
+
+/** Refreshes the dashboard when the popup or another window changes saved data. */
+function watch(onChange: () => void): () => void {
+  const listener = (changes: Record<string, unknown>, area: string) => {
+    if (area === 'local' && Object.keys(changes).some((key) => key.startsWith(STORAGE_PREFIX))) onChange();
+  };
+  browser.storage.onChanged.addListener(listener);
+  return () => browser.storage.onChanged.removeListener(listener);
+}
 
 export default function App() {
-  const state = useDatabase(storage);
-  return (
-    <main style={{ maxWidth: 960, margin: '0 auto', padding: 'var(--tg-space-8) var(--tg-space-6)' }}>
-      <h1>My Garden</h1>
-      <p className="muted" style={{ marginBottom: 'var(--tg-space-5)' }}>A little space for every task.</p>
-      <section className="card">
-        <StatusShell state={state} />
-      </section>
-    </main>
-  );
+  return <DashboardApp storage={storage} browser={adapter} watch={watch} />;
 }
