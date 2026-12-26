@@ -23,6 +23,7 @@ export class FakeBrowserAdapter implements BrowserAdapter {
   readonly currentWindowId = 1;
   readonly log: string[] = [];
   readonly dashboardVisits: string[] = [];
+  private listeners = new Set<() => void>();
 
   constructor(initial: { url: string; title?: string; active?: boolean }[] = []) {
     initial.forEach((t) => this.add(this.currentWindowId, t.url, t.title, t.active ?? false));
@@ -42,7 +43,53 @@ export class FakeBrowserAdapter implements BrowserAdapter {
     };
     if (active) this.tabs.filter((t) => t.windowId === windowId).forEach((t) => (t.active = false));
     this.tabs.push(tab);
+    this.notify();
     return tab;
+  }
+
+  /** Calls back whenever the simulated browser changes. Returns an unsubscribe. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private notify(): void {
+    this.listeners.forEach((listener) => listener());
+  }
+
+  /** Every simulated window with its tabs, for showing the demo browser. */
+  snapshotWindows(): { windowId: number; tabs: { id: number; url: string; title: string; active: boolean }[] }[] {
+    return this.windows().map((windowId) => ({
+      windowId,
+      tabs: this.tabs.filter((t) => t.windowId === windowId).map((t) => ({ id: t.id!, url: t.url, title: t.title, active: t.active })),
+    }));
+  }
+
+  /** What a person would do in a real browser: open a page in this window. */
+  addSyntheticTab(url: string, title: string): void {
+    this.add(this.currentWindowId, url, title, false);
+  }
+
+  /** What a person would do in a real browser: close a tab. */
+  closeTab(tabId: number): void {
+    const tab = this.tabs.find((t) => t.id === tabId);
+    if (!tab) return;
+    this.tabs = this.tabs.filter((t) => t.id !== tabId);
+    this.tabs.filter((t) => t.windowId === tab.windowId).forEach((t, i) => (t.index = i));
+    if (tab.active) {
+      const next = this.tabs.find((t) => t.windowId === tab.windowId);
+      if (next) next.active = true;
+    }
+    this.notify();
+  }
+
+  reset(initial: { url: string; title?: string; active?: boolean }[]): void {
+    this.tabs = [];
+    this.nextWindowId = 2;
+    this.failUrls.clear();
+    this.log.length = 0;
+    initial.forEach((t) => this.add(this.currentWindowId, t.url, t.title, t.active ?? false));
+    this.notify();
   }
 
   windows(): number[] {
@@ -90,5 +137,6 @@ export class FakeBrowserAdapter implements BrowserAdapter {
     this.tabs.filter((t) => t.windowId === tab.windowId).forEach((t) => (t.active = false));
     tab.active = true;
     this.log.push(`focus:${tab.url}`);
+    this.notify();
   }
 }

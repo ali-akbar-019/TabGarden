@@ -20,6 +20,7 @@ import { useApp } from '@/ui/app-context';
 import { Button, ConfirmDialog, EmptyState, Menu, PageHeader, TextPromptDialog, WorkspaceMark } from '@/ui/components';
 import { formatDate, plural, relativeTime } from '@/ui/format';
 import { href, navigate } from '@/ui/route';
+import emptyArt from '@/assets/empty-workspace.svg';
 import { AddTabDialog, MoveTabDialog, MoveToCollectionDialog, RestoreDialog, SaveResultDialog, SnapshotDialog } from './dialogs';
 import { TabRow } from './TabRow';
 import { useWorkspaceActions } from './useWorkspaceActions';
@@ -232,6 +233,7 @@ export function WorkspacePage({ id }: { id: string }) {
         {all.length === 0 ? (
           <EmptyState
             title="Nothing here yet"
+            art={emptyArt}
             action={
               editable && (
                 <Button variant="primary" loading={saving} onClick={() => void save()}>

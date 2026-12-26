@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TabGarden: a little space for every task</title>
+    <meta name="description" content="TabGarden is an open source browser extension that organizes your tabs into workspaces you can save, switch and restore. Local first, no account." />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="stylesheet" href="./landing.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./index.html"><img src="./icon.svg" alt="" width="28" height="28" />TabGarden</a>
+      <nav aria-label="Site">
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/ali-akbar-019/tabgarden" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-text">
+          <h1>A little space for every task.</h1>
+          <p class="lead">
+            TabGarden organizes your browser tabs into workspaces. Save what you have open, switch to another task, and come back later to exactly where you left off.
+          </p>
+          <div class="actions">
+            <a class="btn primary" href="./demo.html">Explore TabGarden</a>
+            <a class="btn" href="#install">Install the extension</a>
+          </div>
+          <p class="small">Free and open source. Works in Chrome, Edge and Firefox. No account needed.</p>
+        </div>
+        <img class="hero-art" src="./demo-preview.png" alt="Three groups of browser tabs arranged as separate islands in a calm garden, each group for a different task." width="1600" height="900" />
+      </section>
+
+      <section id="how" class="band">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li><h3>Create a workspace</h3><p>Make one for each kind of task, like University, Research or Development.</p></li>
+          <li><h3>Collect tabs</h3><p>Save the tabs you have open, or add single pages whenever you like.</p></li>
+          <li><h3>Organize</h3><p>Rename, pin, search and arrange saved tabs, and group them into collections.</p></li>
+          <li><h3>Switch tasks</h3><p>Save your current window, then open another workspace in this window or a new one.</p></li>
+          <li><h3>Return later</h3><p>Restore a workspace or a saved session and carry on.</p></li>
+        </ol>
+      </section>
+
+      <section id="features" class="band alt">
+        <h2>Made to stay out of your way</h2>
+        <ul class="features">
+          <li><h3>Workspaces</h3><p>Name, color and icon for each task, with recent workspaces one click away.</p></li>
+          <li><h3>Sessions</h3><p>Snapshots of a whole window, with tab order and the active tab kept.</p></li>
+          <li><h3>Safe restore</h3><p>Your current tabs are never closed, and large sessions ask before opening.</p></li>
+          <li><h3>Search</h3><p>Find workspaces and saved tabs by name, title or address.</p></li>
+          <li><h3>Collections</h3><p>Group related tabs inside a workspace and reorder by drag and drop or keyboard.</p></li>
+          <li><h3>Your data</h3><p>Export everything as JSON, import it back, or delete it all with one button.</p></li>
+        </ul>
+      </section>
+
+      <section id="privacy" class="band">
+        <h2>Local first, by design</h2>
+        <p class="lead narrow">
+          Your workspaces live on your device. TabGarden has no server, no account and no tracking. It asks only for permission to read your open tabs and to store your workspaces, and it never reads page contents or your browsing history.
+        </p>
+      </section>
+
+      <section id="install" class="band alt">
+        <h2>Install</h2>
+        <p class="lead narrow">Download the package for your browser from the latest release, then follow the installation guide in the repository.</p>
+        <div class="actions">
+          <a class="btn" href="https://github.com/ali-akbar-019/tabgarden/releases" rel="noopener noreferrer">Chrome and Edge</a>
+          <a class="btn" href="https://github.com/ali-akbar-019/tabgarden/releases" rel="noopener noreferrer">Firefox</a>
+          <a class="btn primary" href="./demo.html">Try the demo first</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>TabGarden is open source under the MIT license. Built by Ali Akbar.</p>
+    </footer>
+  </body>
+</html>

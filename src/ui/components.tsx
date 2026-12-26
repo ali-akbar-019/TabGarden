@@ -315,9 +315,10 @@ export function Favicon({ url }: { url: string | null }) {
   return <img className="favicon" src={url} alt="" width={16} height={16} onError={() => setFailed(true)} />;
 }
 
-export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+export function EmptyState({ title, children, action, art }: { title: string; children?: ReactNode; action?: ReactNode; art?: string }) {
   return (
     <div className="empty">
+      {art && <img className="empty-art" src={art} alt="" width={160} height={100} />}
       <h3>{title}</h3>
       {children && <p className="muted">{children}</p>}
       {action}
