@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BrowserError, type BrowserAdapter, type LiveTab } from '@/browser/browser-adapter';
-import { CoreError } from '@/core/errors';
+import type { BrowserAdapter, LiveTab } from '@/browser/browser-adapter';
+import { errorMessage } from '@/core/error-message';
 import { Garden } from '@/core/garden';
-import { StorageError, type StorageManager } from '@/storage/storage-manager';
+import type { StorageManager } from '@/storage/storage-manager';
 import type { Database } from '@/types/models';
 
 export interface Toast {
@@ -38,10 +38,7 @@ export function useApp(): AppValue {
   return value;
 }
 
-export function errorMessage(error: unknown): string {
-  if (error instanceof CoreError || error instanceof StorageError || error instanceof BrowserError) return error.message;
-  return 'Something went wrong. Try again.';
-}
+export { errorMessage };
 
 type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; db: Database };
 

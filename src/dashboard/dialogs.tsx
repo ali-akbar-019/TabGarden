@@ -3,7 +3,7 @@ import { applyImport, planImport, type ExportFile, type Resolution } from '@/cor
 import type { RestorePlan, RestoreProgress, RestoreResult, RestoreTarget } from '@/core/session-manager';
 import { skipReasonLabel, type SkippedTab } from '@/core/tab-manager';
 import { createWorkspace, updateWorkspace } from '@/core/workspace-manager';
-import { addTab, moveTabToWorkspace } from '@/core/tab-manager';
+import { addTab, getCollections, moveTabToWorkspace, placeTab } from '@/core/tab-manager';
 import { WORKSPACE_COLORS, WORKSPACE_ICONS, type SavedTab, type Workspace, type WorkspaceColor, type WorkspaceIcon } from '@/types/models';
 import { errorMessage, useApp } from '@/ui/app-context';
 import { Button, COLOR_NAMES, Dialog, WorkspaceMark } from '@/ui/components';
@@ -554,6 +554,49 @@ export function ImportDialog({ data, warnings, onClose }: { data: ExportFile; wa
           </details>
         )}
       </div>
+    </Dialog>
+  );
+}
+
+export function MoveToCollectionDialog({ tab, onClose }: { tab: SavedTab; onClose: () => void }) {
+  const { db, mutate } = useApp();
+  const collections = getCollections(db, tab.workspace_id);
+  const [target, setTarget] = useState(tab.collection_id ?? '');
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+  return (
+    <Dialog title="Move to a collection" onClose={onClose} locked={busy}>
+      <form
+        className="stack"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          setBusy(true);
+          const result = await mutate((d) => placeTab(d, tab.id, target || null), 'Tab moved.');
+          setBusy(false);
+          if (result.ok) onClose();
+        }}
+      >
+        <p className="clip">{tab.title}</p>
+        <div className="field">
+          <label htmlFor={id}>Collection</label>
+          <select id={id} className="input" value={target} onChange={(e) => setTarget(e.target.value)} autoFocus>
+            <option value="">No collection</option>
+            {collections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="dialog-actions">
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" loading={busy}>
+            Move tab
+          </Button>
+        </div>
+      </form>
     </Dialog>
   );
 }

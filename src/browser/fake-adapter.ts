@@ -22,6 +22,7 @@ export class FakeBrowserAdapter implements BrowserAdapter {
   failUrls = new Set<string>();
   readonly currentWindowId = 1;
   readonly log: string[] = [];
+  readonly dashboardVisits: string[] = [];
 
   constructor(initial: { url: string; title?: string; active?: boolean }[] = []) {
     initial.forEach((t) => this.add(this.currentWindowId, t.url, t.title, t.active ?? false));
@@ -77,6 +78,10 @@ export class FakeBrowserAdapter implements BrowserAdapter {
     this.log.push(`window:${url}`);
     const windowId = this.nextWindowId++;
     return { windowId, tabId: this.add(windowId, url, undefined, true).id };
+  }
+
+  async openDashboard(hash = ''): Promise<void> {
+    this.dashboardVisits.push(hash);
   }
 
   async focusTab(tabId: number): Promise<void> {

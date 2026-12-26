@@ -40,12 +40,21 @@ export interface BrowserAdapter {
   /** Opens a new window with a single tab. */
   openWindow(url: string): Promise<OpenedWindow>;
   focusTab(tabId: number): Promise<void>;
+  /** Opens the full TabGarden page, reusing an open one. hash looks like "#/search". */
+  openDashboard(hash?: string): Promise<void>;
 }
 
 export class WebExtensionAdapter implements BrowserAdapter {
+  /**
+   * The background worker has no window of its own, so callers that run there
+   * pass the window the user was in. Pages and popups can leave it out.
+   */
+  constructor(private readonly options: { windowId?: number | null } = {}) {}
+
   async getCurrentWindowTabs(): Promise<LiveTab[]> {
     try {
-      const tabs = await browser.tabs.query({ currentWindow: true });
+      const windowId = this.options.windowId;
+      const tabs = await browser.tabs.query(windowId != null ? { windowId } : { currentWindow: true });
       const own = browser.runtime.getURL('/');
       return tabs.filter((tab) => !tab.url?.startsWith(own)).map(toLiveTab);
     } catch (cause) {
@@ -63,7 +72,11 @@ export class WebExtensionAdapter implements BrowserAdapter {
       const tab = await browser.tabs.create({
         url,
         active: options.active ?? true,
-        ...(options.windowId != null ? { windowId: options.windowId } : {}),
+        ...(options.windowId != null
+          ? { windowId: options.windowId }
+          : this.options.windowId != null
+            ? { windowId: this.options.windowId }
+            : {}),
       });
       return tab.id ?? null;
     } catch (cause) {
@@ -77,6 +90,23 @@ export class WebExtensionAdapter implements BrowserAdapter {
       return { windowId: win?.id ?? null, tabId: win?.tabs?.[0]?.id ?? null };
     } catch (cause) {
       throw new BrowserError('TabGarden could not open a new window.', { cause });
+    }
+  }
+
+  async openDashboard(hash = ''): Promise<void> {
+    const base = browser.runtime.getURL('/dashboard.html');
+    const url = `${base}${hash}`;
+    try {
+      const existing = await browser.tabs.query({ url: `${base}*` }).catch(() => []);
+      const tab = existing[0];
+      if (tab?.id != null) {
+        await browser.tabs.update(tab.id, { url, active: true });
+        if (tab.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true });
+      } else {
+        await browser.tabs.create({ url });
+      }
+    } catch (cause) {
+      throw new BrowserError('TabGarden could not open its full view.', { cause });
     }
   }
 

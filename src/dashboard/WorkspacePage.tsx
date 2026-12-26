@@ -1,26 +1,41 @@
-import { useState } from 'react';
-import { getAllWorkspaceTabs, removeTab, reorderTab, togglePin, type SkippedTab } from '@/core/tab-manager';
+import { useState, type DragEvent } from 'react';
 import { listSnapshots } from '@/core/session-manager';
+import {
+  createCollection,
+  deleteCollection,
+  getAllWorkspaceTabs,
+  getCollections,
+  placeTab,
+  removeTab,
+  renameCollection,
+  renameTab,
+  reorderCollection,
+  reorderTab,
+  togglePin,
+  type SkippedTab,
+} from '@/core/tab-manager';
 import { unarchiveWorkspace } from '@/core/workspace-manager';
-import type { SavedTab } from '@/types/models';
+import type { SavedTab, TabCollection } from '@/types/models';
 import { useApp } from '@/ui/app-context';
 import { Button, ConfirmDialog, EmptyState, Menu, PageHeader, TextPromptDialog, WorkspaceMark } from '@/ui/components';
 import { formatDate, plural, relativeTime } from '@/ui/format';
-import { href } from '@/ui/route';
-import { renameTab } from '@/core/tab-manager';
-import { AddTabDialog, MoveTabDialog, RestoreDialog, SaveResultDialog, SnapshotDialog } from './dialogs';
+import { href, navigate } from '@/ui/route';
+import { AddTabDialog, MoveTabDialog, MoveToCollectionDialog, RestoreDialog, SaveResultDialog, SnapshotDialog } from './dialogs';
 import { TabRow } from './TabRow';
 import { useWorkspaceActions } from './useWorkspaceActions';
-import { navigate } from '@/ui/route';
 
 type Overlay =
   | { kind: 'add' }
   | { kind: 'restore' }
   | { kind: 'snapshot' }
   | { kind: 'move'; tab: SavedTab }
+  | { kind: 'collect'; tab: SavedTab }
   | { kind: 'rename'; tab: SavedTab }
   | { kind: 'remove'; tab: SavedTab }
   | { kind: 'saved'; saved: number; skipped: SkippedTab[] }
+  | { kind: 'newCollection' }
+  | { kind: 'renameCollection'; collection: TabCollection }
+  | { kind: 'deleteCollection'; collection: TabCollection }
   | null;
 
 export function WorkspacePage({ id }: { id: string }) {
@@ -28,6 +43,8 @@ export function WorkspacePage({ id }: { id: string }) {
   const actions = useWorkspaceActions({ afterDelete: () => navigate(href.garden()), afterArchive: () => navigate(href.garden()) });
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [saving, setSaving] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
   const workspace = db.workspaces.find((w) => w.id === id);
 
   if (!workspace) {
@@ -38,11 +55,15 @@ export function WorkspacePage({ id }: { id: string }) {
     );
   }
 
+  const collections = getCollections(db, id);
   const all = getAllWorkspaceTabs(db, id);
   const pinned = all.filter((t) => t.is_pinned);
-  const rest = all.filter((t) => !t.is_pinned);
+  const unpinned = all.filter((t) => !t.is_pinned);
+  const rootTabs = unpinned.filter((t) => t.collection_id === null);
   const snapshots = listSnapshots(db, id);
   const openUrls = new Set((liveTabs ?? []).map((t) => t.url));
+  const collectionName = (cid: string | null) => collections.find((c) => c.id === cid)?.name;
+  const editable = !workspace.is_archived;
 
   const save = async () => {
     setSaving(true);
@@ -61,17 +82,67 @@ export function WorkspacePage({ id }: { id: string }) {
     if (neighbor && neighbor.collection_id === tab.collection_id) void mutate((d) => reorderTab(d, tab.id, neighbor.position));
   };
 
-  const rows = (list: SavedTab[]) => (
+  // ---- drag and drop (the tab menu offers the same moves for keyboard users) ----
+
+  const dragged = dragId ? db.tabs.find((t) => t.id === dragId) : undefined;
+  const allowDrop = (key: string) => (event: DragEvent) => {
+    if (!dragged) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'move';
+    setOverKey(key);
+  };
+  const leave = (key: string) => () => setOverKey((current) => (current === key ? null : current));
+  const finish = () => {
+    setDragId(null);
+    setOverKey(null);
+  };
+  const dropOnTab = (target: SavedTab) => (event: DragEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const tab = dragged;
+    finish();
+    if (tab && tab.id !== target.id) void mutate((d) => placeTab(d, tab.id, target.collection_id, target.position));
+  };
+  const dropOnZone = (collectionId: string | null) => (event: DragEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const tab = dragged;
+    finish();
+    if (tab) void mutate((d) => placeTab(d, tab.id, collectionId));
+  };
+
+  const rows = (list: SavedTab[], showCollection = false) => (
     <ul className="tab-list">
       {list.map((tab, index) => (
         <TabRow
           key={tab.id}
           tab={tab}
           isOpen={openUrls.has(tab.url)}
+          collectionName={showCollection ? collectionName(tab.collection_id) : undefined}
           onOpen={() => void open(tab)}
           onTogglePin={() => void mutate((d) => togglePin(d, tab.id))}
+          drag={
+            editable
+              ? {
+                  dragging: dragId === tab.id,
+                  over: overKey === tab.id && dragId !== tab.id,
+                  onDragStart: () => setDragId(tab.id),
+                  onDragEnd: finish,
+                  onDragOver: allowDrop(tab.id),
+                  onDragLeave: leave(tab.id),
+                  onDrop: dropOnTab(tab),
+                }
+              : undefined
+          }
           menu={[
             { label: 'Rename', icon: 'edit', onSelect: () => setOverlay({ kind: 'rename', tab }) },
+            {
+              label: 'Move to collection',
+              icon: 'folder',
+              hidden: collections.length === 0 && tab.collection_id === null,
+              onSelect: () => setOverlay({ kind: 'collect', tab }),
+            },
             { label: 'Move to another workspace', icon: 'arrow', onSelect: () => setOverlay({ kind: 'move', tab }) },
             { label: 'Move up', icon: 'up', hidden: index === 0, onSelect: () => move(list, tab, -1) },
             { label: 'Move down', icon: 'down', hidden: index === list.length - 1, onSelect: () => move(list, tab, 1) },
@@ -81,6 +152,20 @@ export function WorkspacePage({ id }: { id: string }) {
       ))}
     </ul>
   );
+
+  const zone = (cid: string | null, children: React.ReactNode) => {
+    const key = `zone:${cid ?? 'root'}`;
+    return (
+      <div
+        className={`drop-zone ${overKey === key ? 'is-over' : ''}`.trim()}
+        onDragOver={editable ? allowDrop(key) : undefined}
+        onDragLeave={editable ? leave(key) : undefined}
+        onDrop={editable ? dropOnZone(cid) : undefined}
+      >
+        {children}
+      </div>
+    );
+  };
 
   return (
     <>
@@ -94,7 +179,7 @@ export function WorkspacePage({ id }: { id: string }) {
         subtitle={workspace.description || undefined}
         actions={
           <>
-            {!workspace.is_archived && (
+            {editable && (
               <Button variant="primary" loading={saving} onClick={() => void save()}>
                 Save current tabs
               </Button>
@@ -107,7 +192,9 @@ export function WorkspacePage({ id }: { id: string }) {
         }
       />
       <p className="muted small meta-line">
-        {plural(all.length, 'saved tab')}. Created {formatDate(workspace.created_at)}. Last used {relativeTime(workspace.last_used_at)}.
+        {plural(all.length, 'saved tab')}
+        {collections.length > 0 && `, ${plural(collections.length, 'collection')}`}. Created {formatDate(workspace.created_at)}. Last used{' '}
+        {relativeTime(workspace.last_used_at)}.
       </p>
 
       {workspace.is_archived && (
@@ -122,7 +209,7 @@ export function WorkspacePage({ id }: { id: string }) {
           <h2 id="pinned-heading" className="section-title">
             Pinned tabs
           </h2>
-          {rows(pinned)}
+          {rows(pinned, true)}
         </section>
       )}
 
@@ -131,17 +218,22 @@ export function WorkspacePage({ id }: { id: string }) {
           <h2 id="tabs-heading" className="section-title">
             Saved tabs
           </h2>
-          {!workspace.is_archived && (
-            <Button icon="plus" onClick={() => setOverlay({ kind: 'add' })}>
-              Add tab
-            </Button>
+          {editable && (
+            <div className="row">
+              <Button icon="folder" onClick={() => setOverlay({ kind: 'newCollection' })}>
+                New collection
+              </Button>
+              <Button icon="plus" onClick={() => setOverlay({ kind: 'add' })}>
+                Add tab
+              </Button>
+            </div>
           )}
         </div>
         {all.length === 0 ? (
           <EmptyState
             title="Nothing here yet"
             action={
-              !workspace.is_archived && (
+              editable && (
                 <Button variant="primary" loading={saving} onClick={() => void save()}>
                   Save current tabs
                 </Button>
@@ -150,12 +242,61 @@ export function WorkspacePage({ id }: { id: string }) {
           >
             Save the tabs open in this window, or add a single page by its address.
           </EmptyState>
-        ) : rest.length > 0 ? (
-          rows(rest)
         ) : (
-          <p className="muted">All saved tabs are pinned.</p>
+          zone(
+            null,
+            rootTabs.length > 0 ? (
+              rows(rootTabs)
+            ) : (
+              <p className="muted drop-hint">
+                {pinned.length === all.length
+                  ? 'All saved tabs are pinned.'
+                  : 'No tabs outside collections. Drag a tab here to take it out of a collection.'}
+              </p>
+            ),
+          )
         )}
       </section>
+
+      {collections.map((collection, index) => {
+        const members = unpinned.filter((t) => t.collection_id === collection.id);
+        const total = all.filter((t) => t.collection_id === collection.id).length;
+        return (
+          <section key={collection.id} aria-labelledby={`col-${collection.id}`}>
+            <div className="section-bar">
+              <h2 id={`col-${collection.id}`} className="section-title">
+                {collection.name} <span className="muted small">{plural(total, 'tab')}</span>
+              </h2>
+              {editable && (
+                <Menu
+                  label={`More actions for collection ${collection.name}`}
+                  items={[
+                    { label: 'Rename', icon: 'edit', onSelect: () => setOverlay({ kind: 'renameCollection', collection }) },
+                    { label: 'Move up', icon: 'up', hidden: index === 0, onSelect: () => void mutate((d) => reorderCollection(d, collection.id, index - 1)) },
+                    {
+                      label: 'Move down',
+                      icon: 'down',
+                      hidden: index === collections.length - 1,
+                      onSelect: () => void mutate((d) => reorderCollection(d, collection.id, index + 1)),
+                    },
+                    { label: 'Delete collection', icon: 'trash', danger: true, onSelect: () => setOverlay({ kind: 'deleteCollection', collection }) },
+                  ]}
+                />
+              )}
+            </div>
+            {zone(
+              collection.id,
+              members.length > 0 ? (
+                rows(members)
+              ) : (
+                <p className="muted drop-hint">
+                  {total > 0 ? 'Its tabs are pinned above.' : 'Drag tabs here, or choose Move to collection from a tab menu.'}
+                </p>
+              ),
+            )}
+          </section>
+        );
+      })}
 
       <section aria-labelledby="snaps-heading">
         <div className="section-bar">
@@ -176,6 +317,7 @@ export function WorkspacePage({ id }: { id: string }) {
       {overlay?.kind === 'restore' && <RestoreDialog kind="workspace" id={id} title={workspace.name} onClose={() => setOverlay(null)} />}
       {overlay?.kind === 'snapshot' && <SnapshotDialog defaultWorkspaceId={id} onClose={() => setOverlay(null)} />}
       {overlay?.kind === 'move' && <MoveTabDialog tab={overlay.tab} onClose={() => setOverlay(null)} />}
+      {overlay?.kind === 'collect' && <MoveToCollectionDialog tab={overlay.tab} onClose={() => setOverlay(null)} />}
       {overlay?.kind === 'saved' && <SaveResultDialog saved={overlay.saved} skipped={overlay.skipped} workspaceName={workspace.name} onClose={() => setOverlay(null)} />}
       {overlay?.kind === 'rename' && (
         <TextPromptDialog
@@ -186,6 +328,37 @@ export function WorkspacePage({ id }: { id: string }) {
           onClose={() => setOverlay(null)}
           onSubmit={async (title) => (await mutate((d) => renameTab(d, overlay.tab.id, title), 'Tab renamed.')).ok}
         />
+      )}
+      {overlay?.kind === 'newCollection' && (
+        <TextPromptDialog
+          title="New collection"
+          label="Name"
+          initial=""
+          confirmLabel="Create collection"
+          onClose={() => setOverlay(null)}
+          onSubmit={async (name) => (await mutate((d) => createCollection(d, id, name), 'Collection created.')).ok}
+        />
+      )}
+      {overlay?.kind === 'renameCollection' && (
+        <TextPromptDialog
+          title="Rename collection"
+          label="Name"
+          initial={overlay.collection.name}
+          confirmLabel="Save name"
+          onClose={() => setOverlay(null)}
+          onSubmit={async (name) => (await mutate((d) => renameCollection(d, overlay.collection.id, name), 'Collection renamed.')).ok}
+        />
+      )}
+      {overlay?.kind === 'deleteCollection' && (
+        <ConfirmDialog
+          title={`Delete ${overlay.collection.name}?`}
+          confirmLabel="Delete collection"
+          danger
+          onClose={() => setOverlay(null)}
+          onConfirm={async () => (await mutate((d) => deleteCollection(d, overlay.collection.id), 'Collection deleted. Its tabs are back in the workspace.')).ok}
+        >
+          <p>The collection is removed, but its tabs are not. They move back to the main list of {workspace.name}.</p>
+        </ConfirmDialog>
       )}
       {overlay?.kind === 'remove' && (
         <ConfirmDialog

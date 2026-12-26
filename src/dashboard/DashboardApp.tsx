@@ -2,6 +2,7 @@ import type { BrowserAdapter } from '@/browser/browser-adapter';
 import type { StorageManager } from '@/storage/storage-manager';
 import { AppProvider } from '@/ui/app-context';
 import { Shell } from './Shell';
+import '@/ui/ui.css';
 import './dashboard.css';
 
 export interface DashboardAppProps {

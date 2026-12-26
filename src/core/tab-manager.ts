@@ -52,10 +52,21 @@ export function getTabs(db: Database, workspaceId: string, collectionId: string 
   return group(db, workspaceId, collectionId);
 }
 
+/** Collections of a workspace in their saved order. */
+export function getCollections(db: Database, workspaceId: string): TabCollection[] {
+  return db.collections.filter((c) => c.workspace_id === workspaceId).sort((a, b) => a.position - b.position);
+}
+
+/**
+ * Every saved tab of a workspace in reading order: the workspace root first,
+ * then each collection in order. Restore uses this order.
+ */
 export function getAllWorkspaceTabs(db: Database, workspaceId: string): SavedTab[] {
+  const rank = new Map<string | null, number>([[null, -1]]);
+  getCollections(db, workspaceId).forEach((c, i) => rank.set(c.id, i));
   return db.tabs
     .filter((t) => t.workspace_id === workspaceId)
-    .sort((a, b) => (a.collection_id ?? '').localeCompare(b.collection_id ?? '') || a.position - b.position);
+    .sort((a, b) => (rank.get(a.collection_id) ?? 999) - (rank.get(b.collection_id) ?? 999) || a.position - b.position);
 }
 
 export function getPinnedTabs(db: Database, workspaceId: string): SavedTab[] {
@@ -239,4 +250,26 @@ export function moveTabToCollection(db: Database, tabId: string, collectionId: s
   tab.position = position;
   renumber(group(db, tab.workspace_id, oldCollection));
   return tab;
+}
+
+/**
+ * Puts a tab into a collection (or the workspace root with null) at a place in
+ * its order. Without an index it goes to the end. Drag and drop and "move to
+ * collection" both use this.
+ */
+export function placeTab(db: Database, tabId: string, collectionId: string | null, index: number = Infinity): SavedTab {
+  const tab = requireTab(db, tabId);
+  moveTabToCollection(db, tabId, collectionId);
+  reorderTab(db, tabId, index);
+  return tab;
+}
+
+export function reorderCollection(db: Database, collectionId: string, toIndex: number): void {
+  const collection = requireCollection(db, collectionId);
+  const list = getCollections(db, collection.workspace_id);
+  list.splice(list.indexOf(collection), 1);
+  list.splice(Math.max(0, Math.min(toIndex, list.length)), 0, collection);
+  list.forEach((c, i) => {
+    c.position = i;
+  });
 }
